@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Редактор каталога · @armankroy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Noto+Serif:wght@700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .editor-wrap { padding: 48px 0 80px; }
+    .editor-tabs { display: flex; gap: 10px; margin: 24px 0; }
+    .editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .panel h2 { font-family: "Noto Serif", serif; font-size: 1.3rem; margin-bottom: 16px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 5px; color: var(--olive); text-transform: uppercase; letter-spacing: 0.06em; }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--ink);
+    }
+    .field textarea { min-height: 78px; resize: vertical; }
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 10px;
+      background: var(--bg-ivory);
+    }
+    .list-item strong { display: block; font-size: 0.94rem; }
+    .list-item span { font-size: 0.8rem; color: var(--ink-muted); }
+    .list-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .mini-btn {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .mini-btn.danger { color: #a12626; border-color: rgba(161,38,38,0.3); }
+    pre.json-out {
+      background: #1d241e;
+      color: #e2cc82;
+      padding: 16px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      max-height: 360px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .steps {
+      margin-top: 16px;
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .toast {
+      display: inline-block;
+      margin-left: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #2f6b3a;
+    }
+    @media (max-width: 900px) { .editor-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand"><span class="brand-mark">AK</span><span>ARMANKROY</span></a>
+      <a href="index.html" class="btn btn-outline" style="padding:8px 16px;font-size:0.82rem;">← На сайт</a>
+    </div>
+  </header>
+
+  <main class="container editor-wrap">
+    <div class="section-kicker">Управление контентом · GitHub Pages</div>
+    <h1 class="section-title">Редактор каталога и портфолио</h1>
+    <p class="section-sub">Добавляйте товары и работы через удобную форму, затем скачайте готовый файл JSON и замените его в папке <code>data/</code> на GitHub.</p>
+
+    <div class="editor-tabs">
+      <button class="btn btn-primary" id="tabProducts">Товары (products.json)</button>
+      <button class="btn btn-outline" id="tabWorks">Портфолио (works.json)</button>
+    </div>
+
+    <div class="editor-grid">
+      <div class="panel">
+        <h2 id="formHeading">Добавить товар</h2>
+        <form id="itemForm"></form>
+      </div>
+
+      <div class="panel">
+        <h2 id="listHeading">Текущие позиции</h2>
+        <div id="itemsList"></div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">
+          <button class="btn btn-primary" id="downloadBtn" style="padding:10px 18px;font-size:0.82rem;">Скачать JSON</button>
+          <button class="btn btn-outline" id="copyBtn" style="padding:10px 18px;font-size:0.82rem;">Скопировать JSON</button>
+          <span class="toast" id="toastMsg"></span>
+        </div>
+        <pre class="json-out" id="jsonOut"></pre>
+
+        <ol class="steps">
+          <li>Загрузите новое фото в папку <code>images/</code> вашего репозитория на GitHub.</li>
+          <li>В форме укажите путь к фото, например <code>images/new-bomber.jpg</code>.</li>
+          <li>Скачайте или скопируйте готовый JSON и замените <code>data/products.json</code> (или <code>data/works.json</code>) на GitHub.</li>
+        </ol>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let mode = "products";
+    let editingIndex = -1;
+    let products = [];
+    let works = [];
+
+    const DEFAULT_PRODUCTS = [
+      { id: "bomber-korzhyn", category: "outerwear", categoryLabel: "Верхняя одежда", status: "Флагманская модель", title: "Бомбер «ҚОРЖЫН»", price: "Цена по запросу", currency: "", image: "images/korzhyn-poster.jpg", shortDesc: "Оливковый бомбер с вертикальным золотистым геометрическим орнаментом.", fullDesc: "Знаковая модель бренда @armankroy из линии NEO ETHNO.", material: "Плотная курточная ткань", sizes: "Индивидуальный пошив", orderUrl: "https://www.instagram.com/armankroy/", orderLabel: "Заказать в Instagram" }
+    ];
+    const DEFAULT_WORKS = [
+      { id: "koylek-01", slide: "01 / 10", category: "research", categoryLabel: "Исследования и эскизы", title: "Эволюция казахского көйлек", subtitle: "Музейные вещи • Танец • Новый дизайн", source: "Авторская серия @armankroy", image: "images/koylek-01-evolution.webp", description: "Обзорная карта пути от исторических форм казахского подола к «Шалқар шалбары»." }
+    ];
+
+    async function loadInitial() {
+      try {
+        const pr = await fetch("data/products.json");
+        products = pr.ok ? await pr.json() : DEFAULT_PRODUCTS;
+      } catch { products = DEFAULT_PRODUCTS; }
+      try {
+        const wr = await fetch("data/works.json");
+        works = wr.ok ? await wr.json() : DEFAULT_WORKS;
+      } catch { works = DEFAULT_WORKS; }
+      render();
+    }
+
+    function currentArr() { return mode === "products" ? products : works; }
+
+    function renderForm(item = {}) {
+      const form = document.getElementById("itemForm");
+      if (mode === "products") {
+        document.getElementById("formHeading").textContent = editingIndex >= 0 ? "Редактировать товар" : "Добавить товар";
+        form.innerHTML = `
+          <div class="field"><label>Название</label><input name="title" required value="${item.title || ""}" placeholder="Например: Чапан «ДАЛА»" /></div>
+          <div class="field"><label>Категория</label>
+            <select name="category">
+              <option value="outerwear" ${item.category === "outerwear" ? "selected" : ""}>Верхняя одежда</option>
+              <option value="trousers" ${item.category === "trousers" ? "selected" : ""}>Брюки</option>
+              <option value="other" ${item.category === "other" ? "selected" : ""}>Другое</option>
+            </select>
+          </div>
+          <div class="field"><label>Статус / бейдж</label><input name="status" value="${item.status || ""}" placeholder="В наличии / Предзаказ" /></div>
+          <div class="field"><label>Цена</label><input name="price" value="${item.price || ""}" placeholder="Например: 65 000 ₸ или Цена по запросу" /></div>
+          <div class="field"><label>Путь к фото</label><input name="image" required value="${item.image || "images/"}" placeholder="images/bomber-2.jpg" /></div>
+          <div class="field"><label>Краткое описание</label><textarea name="shortDesc" required>${item.shortDesc || ""}</textarea></div>
+          <div class="field"><label>Полное описание</label><textarea name="fullDesc">${item.fullDesc || ""}</textarea></div>
+          <div class="field"><label>Материал</label><input name="material" value="${item.material || ""}" /></div>
+          <div class="field"><label>Размеры</label><input name="sizes" value="${item.sizes || ""}" /></div>
+          <div class="field"><label>Ссылка для заказа</label><input name="orderUrl" value="${item.orderUrl || "https://www.instagram.com/armankroy/"}" /></div>
+          <div style="display:flex;gap:10px;">
+            <button type="submit" class="btn btn-primary" style="flex:1;">${editingIndex >= 0 ? "Сохранить" : "Добавить"}</button>
+            ${editingIndex >= 0 ? `<button type="button" class="btn btn-outline" id="cancelEdit">Отмена</button>` : ""}
+          </div>
+        `;
+      } else {
+        document.getElementById("formHeading").textContent = editingIndex >= 0 ? "Редактировать работу" : "Добавить работу";
+        form.innerHTML = `
+          <div class="field"><label>Название</label><input name="title" required value="${item.title || ""}" /></div>
+          <div class="field"><label>Номер слайда (необязательно)</label><input name="slide" value="${item.slide || ""}" placeholder="Например: 11 / 12" /></div>
+          <div class="field"><label>Категория</label>
+            <select name="category">
+              <option value="research" ${item.category === "research" ? "selected" : ""}>Исследования и эскизы</option>
+              <option value="stage" ${item.category === "stage" ? "selected" : ""}>Сценический образ</option>
+              <option value="design" ${item.category === "design" ? "selected" : ""}>Авторский дизайн</option>
+            </select>
+          </div>
+          <div class="field"><label>Подзаголовок</label><input name="subtitle" value="${item.subtitle || ""}" /></div>
+          <div class="field"><label>Источник / подпись</label><input name="source" value="${item.source || ""}" /></div>
+          <div class="field"><label>Путь к фото</label><input name="image" required value="${item.image || "images/"}" /></div>
+          <div class="field"><label>Описание</label><textarea name="description" required>${item.description || ""}</textarea></div>
+          <div style="display:flex;gap:10px;">
+            <button type="submit" class="btn btn-primary" style="flex:1;">${editingIndex >= 0 ? "Сохранить" : "Добавить"}</button>
+            ${editingIndex >= 0 ? `<button type="button" class="btn btn-outline" id="cancelEdit">Отмена</button>` : ""}
+          </div>
+        `;
+      }
+      const cancelBtn = document.getElementById("cancelEdit");
+      if (cancelBtn) cancelBtn.onclick = () => { editingIndex = -1; renderForm(); };
+    }
+
+    function render() {
+      const arr = currentArr();
+      document.getElementById("listHeading").textContent = mode === "products" ? `Товары (${arr.length})` : `Работы (${arr.length})`;
+      document.getElementById("itemsList").innerHTML = arr.map((it, idx) => `
+        <div class="list-item">
+          <div>
+            <strong>${it.title}</strong>
+            <span>${mode === "products" ? (it.price || "") : (it.slide || it.categoryLabel || "")}</span>
+          </div>
+          <div class="list-actions">
+            <button class="mini-btn" data-edit="${idx}">Изменить</button>
+            <button class="mini-btn danger" data-del="${idx}">Удалить</button>
+          </div>
+        </div>
+      `).join("");
+
+      document.querySelectorAll("[data-edit]").forEach((b) => {
+        b.onclick = () => { editingIndex = Number(b.dataset.edit); renderForm(arr[editingIndex]); };
+      });
+      document.querySelectorAll("[data-del]").forEach((b) => {
+        b.onclick = () => { arr.splice(Number(b.dataset.del), 1); editingIndex = -1; render(); };
+      });
+
+      document.getElementById("jsonOut").textContent = JSON.stringify(arr, null, 2);
+      renderForm(editingIndex >= 0 ? arr[editingIndex] : {});
+    }
+
+    document.getElementById("itemForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const obj = Object.fromEntries(fd.entries());
+      obj.id = obj.title.toLowerCase().replace(/[^a-zа-яё0-9]+/gi, "-").slice(0, 32) || "item-" + Date.now();
+      if (mode === "products") {
+        obj.categoryLabel = obj.category === "outerwear" ? "Верхняя одежда" : obj.category === "trousers" ? "Брюки" : "Другое";
+        obj.currency = "";
+        obj.orderLabel = "Заказать в Instagram";
+      } else {
+        obj.categoryLabel = obj.category === "research" ? "Исследования и эскизы" : obj.category === "stage" ? "Сценический образ" : "Авторский дизайн";
+      }
+      const arr = currentArr();
+      if (editingIndex >= 0) {
+        arr[editingIndex] = obj;
+        editingIndex = -1;
+      } else {
+        arr.push(obj);
+      }
+      render();
+      showToast("Сохранено в списке — не забудьте скачать JSON");
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toastMsg");
+      el.textContent = msg;
+      setTimeout(() => { el.textContent = ""; }, 2800);
+    }
+
+    document.getElementById("copyBtn").onclick = async () => {
+      await navigator.clipboard.writeText(JSON.stringify(currentArr(), null, 2));
+      showToast("Скопировано!");
+    };
+
+    document.getElementById("downloadBtn").onclick = () => {
+      const name = mode === "products" ? "products.json" : "works.json";
+      const blob = new Blob([JSON.stringify(currentArr(), null, 2)], { type: "application/json;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast(`Скачан ${name}`);
+    };
+
+    document.getElementById("tabProducts").onclick = () => {
+      mode = "products"; editingIndex = -1;
+      document.getElementById("tabProducts").className = "btn btn-primary";
+      document.getElementById("tabWorks").className = "btn btn-outline";
+      render();
+    };
+    document.getElementById("tabWorks").onclick = () => {
+      mode = "works"; editingIndex = -1;
+      document.getElementById("tabWorks").className = "btn btn-primary";
+      document.getElementById("tabProducts").className = "btn btn-outline";
+      render();
+    };
+
+    loadInitial();
+  </script>
+</body>
+</html>
